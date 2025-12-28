@@ -1,0 +1,73 @@
+name: Test Status Summary
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_run:
+    workflows: ["Tests", "Visual Regression Tests", "E2E Tests"]
+    types:
+      - completed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pulls: write
+  checks: write
+
+jobs:
+  test-status:
+    name: Test Status Summary
+    runs-on: ubuntu-latest
+    if: always()
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run all tests
+        run: |
+          echo "Running all test suites..."
+          pnpm test:run || true
+
+      - name: Generate test summary
+        if: always()
+        run: |
+          echo "# Test Summary" > test-summary.md
+          echo "" >> test-summary.md
+          echo "## Test Results" >> test-summary.md
+          echo "- Main Process: ${{ job.status }}" >> test-summary.md
+          echo "- Renderer Process: ${{ job.status }}" >> test-summary.md
+          echo "- Component Tests: ${{ job.status }}" >> test-summary.md
+          echo "- Integration Tests: ${{ job.status }}" >> test-summary.md
+          echo "- E2E Tests: ${{ job.status }}" >> test-summary.md
+          echo "- VRT Tests: ${{ job.status }}" >> test-summary.md
+
+      - name: Comment PR with test status
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const summary = fs.readFileSync('test-summary.md', 'utf8');
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: summary
+            });

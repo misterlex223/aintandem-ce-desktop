@@ -1,0 +1,64 @@
+# Codecov Configuration
+# https://codecov.io/gh/aintandem/ce-desktop
+
+coverage:
+  status:
+    project:
+      default:
+        target: 75%
+        threshold: 1%
+        base: auto
+        informational: true
+    patch:
+      default:
+        target: 70%
+        threshold: 5%
+        base: auto
+        informational: true
+
+ignore:
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/__tests__/**"
+  - "**/dist/**"
+  - "**/out/**"
+  - "**/node_modules/**"
+  - "**/*.spec.ts"
+  - "**/*.spec.tsx"
+  - "**/e2e/**"
+
+comment:
+  layout: "reach,diff,flags,files,footer"
+  behavior: default
+  require_changes: false
+  require_base: false
+  require_head: true
+
+github_checks:
+  annotations: true
+
+parsers:
+  gcov:
+    branch_detection:
+      conditional: true
+      loop: true
+      method: true
+      macro: true
+
+flags:
+  main-process:
+    paths:
+      - src/main/
+    carryforward: true
+  renderer-process:
+    paths:
+      - src/renderer/
+    carryforward: true
+  integration:
+    paths:
+      - src/__tests__/integration/
+    carryforward: true
+  component-tests:
+    paths:
+      - src/renderer/components/
+    carryforward: true

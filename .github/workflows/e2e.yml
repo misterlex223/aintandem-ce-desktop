@@ -1,0 +1,169 @@
+name: E2E Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+# Cancel in-progress runs for the same branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  e2e:
+    name: E2E Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        node-version: [20.x]
+
+    env:
+      CI: true
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm playwright install --with-deps chromium
+
+      - name: Build application
+        run: pnpm build
+
+      - name: Start dev server in background
+        run: |
+          mkdir -p logs
+          nohup pnpm dev > logs/dev-server.log 2>&1 &
+          echo $! > logs/dev-server.pid
+
+      - name: Wait for dev server
+        run: |
+          for i in {1..60}; do
+            if curl -s http://localhost:5173 > /dev/null 2>&1; then
+              echo "Server is ready"
+              break
+            fi
+            echo "Waiting for server... ($i/60)"
+            sleep 2
+          done
+
+      - name: Show server logs if failed
+        if: failure()
+        run: cat logs/dev-server.log
+
+      - name: Run E2E tests
+        run: pnpm test:e2e
+        env:
+          CI: true
+
+      - name: Kill dev server
+        if: always()
+        run: |
+          if [ -f logs/dev-server.pid ]; then
+            kill $(cat logs/dev-server.pid) || true
+          fi
+
+      - name: Upload E2E test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results-${{ matrix.os }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+      - name: Upload E2E screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots-${{ matrix.os }}
+          path: |
+            test-results/**/*.png
+            playwright-report/**/*.png
+          retention-days: 30
+
+      - name: Upload E2E traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-traces-${{ matrix.os }}
+          path: |
+            playwright-report/trace.zip
+            test-results/*/trace.zip
+          retention-days: 7
+
+  e2e-report:
+    name: E2E Test Report
+    runs-on: ubuntu-latest
+    needs: e2e
+    if: always()
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download all E2E results
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Merge Playwright reports
+        run: |
+          npx playwright merge-reports --reporter=html artifacts/e2e-results-*/playwright-report
+
+      - name: Upload merged report
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-merged-report
+          path: playwright-report/
+          retention-days: 30
+
+      - name: Comment PR with E2E results
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const comment = `## E2E Test Results
+
+            E2E tests have been completed across all platforms.
+
+            - [View Full Report](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})
+            - [Download Artifacts](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts)
+
+            **Status**: ${{ needs.e2e.result }}
+            `;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });

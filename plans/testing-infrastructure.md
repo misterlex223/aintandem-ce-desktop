@@ -124,12 +124,32 @@ This document outlines the comprehensive testing infrastructure implementation f
 - `e2e/vrt/health-dashboard.spec.ts`
 - `e2e/vrt/log-viewer.spec.ts`
 
-### Phase 6: E2E Tests
+### Phase 6: Integration Tests
 **Duration**: Week 6
 **Status**: Pending
 
 **Tasks**:
-1. Set up Playwright E2E test environment
+1. Test IPC communication security
+2. Test preload bridge API validation
+3. Test event-driven communication
+4. Test cross-process state synchronization
+5. Test error handling across processes
+6. Test service manager + runtime adapters integration
+7. Test config store cross-process access
+
+**Test Files**:
+- `src/__tests__/integration/ipc-security.test.ts`
+- `src/__tests__/integration/preload-api.test.ts`
+- `src/__tests__/integration/event-system.test.ts`
+- `src/__tests__/integration/service-integration.test.ts`
+- `src/__tests__/integration/config-integration.test.ts`
+
+### Phase 7: E2E Tests
+**Duration**: Week 7
+**Status**: Pending
+
+**Tasks**:
+1. Set up Playwright E2E test environment for Electron
 2. Create test helpers for Electron windows
 3. Test Setup Wizard flow
 4. Test service management flow
@@ -144,7 +164,7 @@ This document outlines the comprehensive testing infrastructure implementation f
 - `e2e/system-tray/tray-functions.spec.ts`
 - `e2e/window/window-management.spec.ts`
 
-### Phase 7: Integration Tests
+### Phase 8: CI/CD Integration
 **Duration**: Week 7
 **Status**: Pending
 
