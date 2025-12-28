@@ -50,3 +50,15 @@ pnpm-debug.log*
 .env
 .env.local
 .env.*.local
+
+# Testing
+coverage
+.nyc_output
+vitest-report
+playwright-report
+test-results
+playwright/.cache
+
+# VRT snapshots
+e2e/vrt/__screenshots__
+e2e/vrt/__snapshots__
