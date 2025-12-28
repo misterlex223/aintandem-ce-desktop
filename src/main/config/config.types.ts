@@ -74,21 +74,24 @@ export interface KaiConfig {
  * Default configuration values
  * Note: 'auto' mode prioritizes bundled runtime (Lima on macOS, containerd on Linux/Windows)
  * over Docker Desktop (optional developer mode)
+ *
+ * SECURITY: Passwords are generated randomly at first launch.
+ * Users must set up their credentials through the setup wizard.
  */
 export const defaultConfig: KaiConfig = {
   setupCompleted: false,
-  setupVersion: '1.0.0',
+  setupVersion: '0.5.1-alpha.1',
   preferredRuntime: 'auto',
   baseDirectory: '',
   services: {
     orchestrator: {
       port: 9900,
       nodeEnv: 'production',
-      username: 'admin',
-      password: 'aintandem'
+      username: '', // Empty until user sets it
+      password: '' // Will be generated randomly on first launch
     },
     codeServer: {
-      password: '',
+      password: '', // Will be generated randomly on first launch
       port: 8443
     }
   },

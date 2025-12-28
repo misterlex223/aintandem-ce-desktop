@@ -55,7 +55,8 @@
   "dependencies": {
     "dockerode": "^4.0.9",
     "electron-store": "^11.0.2",
-    "electron-updater": "^6.6.2"
+    "electron-updater": "^6.6.2",
+    "zod": "^4.2.1"
   },
   "build": {
     "appId": "org.aintandem.ce-desktop",

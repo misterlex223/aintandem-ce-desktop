@@ -124,7 +124,8 @@ const api = {
     ensureBaseDirectory: () => ipcRenderer.invoke('config:ensureBaseDirectory') as Promise<void>,
     export: () => ipcRenderer.invoke('config:export') as Promise<string>,
     import: (json: string) => ipcRenderer.invoke('config:import', json) as Promise<void>,
-    getPath: () => ipcRenderer.invoke('config:getPath') as Promise<string>
+    getPath: () => ipcRenderer.invoke('config:getPath') as Promise<string>,
+    getDefaults: () => ipcRenderer.invoke('config:getDefaults') as Promise<KaiConfig>
   },
 
   // Service operations
@@ -199,7 +200,7 @@ const api = {
       createSimpleEventListenerAPI('show-about-dialog', callback)
   },
 
-  // API proxy for making requests to localhost:9900
+  // API proxy for making requests to localhost services
   apiProxy: {
     request: (options: { method: string; path: string; headers?: any; body?: any }) =>
       ipcRenderer.invoke('api-proxy:request', options) as Promise<{
@@ -236,31 +237,60 @@ if (typeof require !== 'undefined' && typeof process !== 'undefined') {
 }
 
 // Expose backend credentials for automatic login
+// NOTE: This is a temporary solution for backward compatibility.
+// In the future, this should be replaced with token-based authentication.
 contextBridge.exposeInMainWorld('aintandemCredentials', {
   getBackendCredentials: async () => {
-    const DEFAULT_USERNAME = 'admin';
-    const DEFAULT_PASSWORD = 'aintandem';
-
-    if (window.kai) {
+    if (api) {
       try {
-        const config = await window.kai.config.get();
+        const config = await api.config.get();
+
+        // Check if credentials are configured
+        const username = config.services.orchestrator.username;
+        const password = config.services.orchestrator.password;
+
+        if (!username || !password) {
+          console.error('Orchestrator credentials not configured. Please complete setup.');
+          return null;
+        }
+
         return {
-          username: config.services.orchestrator.username || DEFAULT_USERNAME,
-          password: config.services.orchestrator.password || DEFAULT_PASSWORD
+          username,
+          password
         };
       } catch (error) {
         console.error('Could not retrieve backend credentials:', error);
-        return {
-          username: DEFAULT_USERNAME,
-          password: DEFAULT_PASSWORD
-        };
+        return null;
       }
     } else {
-      console.warn('window.kai not available, returning default credentials');
-      return {
-          username: DEFAULT_USERNAME,
-          password: DEFAULT_PASSWORD
-      };
+      console.warn('window.kai not available');
+      return null;
+    }
+  }
+});
+
+// Expose Code Server credentials for automatic login
+// NOTE: This is a temporary solution for backward compatibility.
+contextBridge.exposeInMainWorld('codeServerCredentials', {
+  getCodeServerPassword: async () => {
+    if (api) {
+      try {
+        const config = await api.config.get();
+        const password = config.services.codeServer.password;
+
+        if (!password) {
+          console.error('Code Server password not configured. Please complete setup.');
+          return null;
+        }
+
+        return { password };
+      } catch (error) {
+        console.error('Could not retrieve Code Server password:', error);
+        return null;
+      }
+    } else {
+      console.warn('window.kai not available');
+      return null;
     }
   }
 });

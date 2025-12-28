@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain } from 'electron'
 import { IContainerRuntime, ContainerInfo } from './container-runtime.interface'
 import { getConfigStoreSync } from '../config/config-store'
 import { getServiceDefinitions, getRequiredVolumes, getRequiredNetwork, ServiceDefinition } from './service-definitions'
+import { AsyncLock } from '../utils/async-lock'
 
 /**
  * Service status
@@ -38,6 +39,7 @@ export class ServiceManager {
   private healthCheckInterval: NodeJS.Timeout | null = null
   private mainWindow: BrowserWindow | null = null
   private registeredWindows: Set<BrowserWindow> = new Set()
+  private startupLock = new AsyncLock()
 
   constructor(runtime: IContainerRuntime) {
     this.runtime = runtime
@@ -239,12 +241,15 @@ export class ServiceManager {
 
   /**
    * Start a specific service
+   * Uses AsyncLock to prevent concurrent startup of the same service
    */
   async startService(serviceName: string): Promise<void> {
-    const service = this.services[serviceName]
-    if (!service) {
-      throw new Error(`Service not found: ${serviceName}`)
-    }
+    // Use lock to prevent concurrent startup
+    return this.startupLock.execute(serviceName, async () => {
+      const service = this.services[serviceName]
+      if (!service) {
+        throw new Error(`Service not found: ${serviceName}`)
+      }
 
     const config = getConfigStoreSync().getConfig()
 
@@ -332,6 +337,7 @@ export class ServiceManager {
     if (containerConfig.healthcheck) {
       await this.waitForHealthy(serviceName, 60000) // 60 second timeout
     }
+    })
   }
 
   /**

@@ -14,15 +14,25 @@ export default function SetupWizard({ onComplete, runtimeType }: SetupWizardProp
     codeServerPassword: '',
     frontendUrl: 'https://console.aintandem.org'
   })
+  // Temporary initial values - will be overwritten from config on mount
+  const [defaultPorts, setDefaultPorts] = useState<{ orchestrator: number; codeServer: number }>({
+    orchestrator: 9900, // Initial value, overwritten by config.getDefaults() on mount
+    codeServer: 8443    // Initial value, overwritten by config.getDefaults() on mount
+  })
   const [validationErrors, setValidationErrors] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    // Load default base directory on mount
+    // Load default base directory and port config on mount
     const loadDefaults = async () => {
       if (window.kai) {
         const defaultDir = await window.kai.config.getDefaultBaseDirectory()
+        const defaults = await window.kai.config.getDefaults()
         setConfig(prev => ({ ...prev, baseDirectory: defaultDir }))
+        setDefaultPorts({
+          orchestrator: defaults.services.orchestrator.port,
+          codeServer: defaults.services.codeServer.port
+        })
       }
     }
     loadDefaults()
@@ -42,8 +52,8 @@ export default function SetupWizard({ onComplete, runtimeType }: SetupWizardProp
           baseDirectory: config.baseDirectory,
           frontendUrl: config.frontendUrl || 'https://console.aintandem.org', // Use configured value
           services: {
-            codeServer: { password: config.codeServerPassword, port: 8443 },
-            orchestrator: { port: 9900, nodeEnv: 'production' }
+            codeServer: { password: config.codeServerPassword, port: defaultPorts.codeServer },
+            orchestrator: { port: defaultPorts.orchestrator, nodeEnv: 'production' }
           }
         })
 
@@ -58,8 +68,8 @@ export default function SetupWizard({ onComplete, runtimeType }: SetupWizardProp
           baseDirectory: config.baseDirectory,
           frontendUrl: config.frontendUrl || 'https://console.aintandem.org', // Use configured value
           services: {
-            codeServer: { password: config.codeServerPassword, port: 8443 },
-            orchestrator: { port: 9900, nodeEnv: 'production' }
+            codeServer: { password: config.codeServerPassword, port: defaultPorts.codeServer },
+            orchestrator: { port: defaultPorts.orchestrator, nodeEnv: 'production' }
           }
         })
 
@@ -90,7 +100,7 @@ export default function SetupWizard({ onComplete, runtimeType }: SetupWizardProp
   return (
     <div style={styles.container}>
       <div style={styles.wizard}>
-        <h1 style={styles.title}>AInTandem Setup</h1>
+        <h1 style={styles.title}>Setup AInTandem Desktop</h1>
 
         {/* Progress indicator */}
         <div style={styles.progress}>

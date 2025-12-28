@@ -1,35 +1,113 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useCallback, memo } from 'react'
+import type { ServiceStatus } from '../types'
+import { validateServiceStatusArray } from '../utils/validation'
 
-interface ServiceHealth {
-  name: string
-  displayName: string
-  status: 'running' | 'stopped' | 'starting' | 'stopping' | 'error'
-  health?: 'healthy' | 'unhealthy' | 'starting' | 'none'
-  essential: boolean
-  dependsOn?: string[]
+interface ServiceHealthProps {
+  service: ServiceStatus
+  allServices: ServiceStatus[]
 }
 
+// Memoized service node component
+const ServiceHealthNode = memo(({ service, allServices }: ServiceHealthProps) => {
+  const getStatusColor = (status: string): string => {
+    switch (status) {
+      case 'running':
+        return '#2e7d32'
+      case 'stopped':
+        return '#757575'
+      case 'starting':
+      case 'stopping':
+        return '#f57c00'
+      case 'error':
+        return '#c62828'
+      default:
+        return '#9e9e9e'
+    }
+  }
+
+  return (
+    <div key={service.name} style={styles.serviceNode}>
+      <div style={{
+        ...styles.nodeHeader,
+        background: getStatusColor(service.status)
+      }}>
+        <span style={styles.nodeName}>{service.displayName}</span>
+        {service.essential && <span style={styles.essentialBadge}>Essential</span>}
+      </div>
+      {service.dependsOn && service.dependsOn.length > 0 && (
+        <div style={styles.nodeDependencies}>
+          <div style={styles.dependencyLabel}>Depends on:</div>
+          {service.dependsOn.map(dep => {
+            const depService = allServices.find(s => s.name === dep)
+            return (
+              <div key={dep} style={styles.dependencyItem}>
+                <span style={{
+                  ...styles.dependencyStatus,
+                  background: getStatusColor(depService?.status || 'stopped')
+                }} />
+                <span style={styles.dependencyName}>
+                  {depService?.displayName || dep}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      <div style={styles.nodeStatus}>
+        <span style={styles.statusText}>
+          {service.status}
+          {service.health && service.health !== 'none' && ` (${service.health})`}
+        </span>
+      </div>
+    </div>
+  )
+})
+
+ServiceHealthNode.displayName = 'ServiceHealthNode'
+
+// Memoized stat card component
+interface StatCardProps {
+  icon: string
+  value: number
+  label: string
+  color?: string
+}
+
+const StatCard = memo(({ icon, value, label, color }: StatCardProps) => (
+  <div style={{...styles.statCard, ...color}}>
+    <div style={styles.statIcon}>{icon}</div>
+    <div style={styles.statContent}>
+      <div style={styles.statValue}>{value}</div>
+      <div style={styles.statLabel}>{label}</div>
+    </div>
+  </div>
+))
+
+StatCard.displayName = 'StatCard'
+
 export default function ServiceHealthDashboard() {
-  const [services, setServices] = useState<ServiceHealth[]>([])
+  const [services, setServices] = useState<ServiceStatus[]>([])
   const [loading, setLoading] = useState(true)
+
+  const loadServices = useCallback(async () => {
+    try {
+      const serviceList = await window.kai.service.getAll()
+      // Validate with Zod for runtime type safety
+      const validatedServices = validateServiceStatusArray(serviceList)
+      setServices(validatedServices)
+    } catch (error) {
+      console.error('Failed to load services:', error)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     loadServices()
     // Refresh every 10 seconds (optimized from 5s)
     const interval = setInterval(loadServices, 10000)
     return () => clearInterval(interval)
-  }, [])
-
-  const loadServices = async () => {
-    try {
-      const serviceList = await window.kai.service.getAll()
-      setServices(serviceList as ServiceHealth[])
-    } catch (error) {
-      console.error('Failed to load services:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
+  }, [loadServices])
 
   const getServiceStats = () => {
     const total = services.length
@@ -51,37 +129,10 @@ export default function ServiceHealthDashboard() {
     <div style={styles.container}>
       {/* Overview Stats */}
       <div style={styles.statsGrid}>
-        <div style={styles.statCard}>
-          <div style={styles.statIcon}>📊</div>
-          <div style={styles.statContent}>
-            <div style={styles.statValue}>{stats.total}</div>
-            <div style={styles.statLabel}>Total Services</div>
-          </div>
-        </div>
-
-        <div style={{...styles.statCard, ...styles.statCardSuccess}}>
-          <div style={styles.statIcon}>✓</div>
-          <div style={styles.statContent}>
-            <div style={styles.statValue}>{stats.running}</div>
-            <div style={styles.statLabel}>Running</div>
-          </div>
-        </div>
-
-        <div style={{...styles.statCard, ...styles.statCardWarning}}>
-          <div style={styles.statIcon}>■</div>
-          <div style={styles.statContent}>
-            <div style={styles.statValue}>{stats.stopped}</div>
-            <div style={styles.statLabel}>Stopped</div>
-          </div>
-        </div>
-
-        <div style={{...styles.statCard, ...(stats.error > 0 ? styles.statCardDanger : {})}}>
-          <div style={styles.statIcon}>✗</div>
-          <div style={styles.statContent}>
-            <div style={styles.statValue}>{stats.error}</div>
-            <div style={styles.statLabel}>Errors</div>
-          </div>
-        </div>
+        <StatCard icon="📊" value={stats.total} label="Total Services" />
+        <StatCard icon="✓" value={stats.running} label="Running" color={styles.statCardSuccess} />
+        <StatCard icon="■" value={stats.stopped} label="Stopped" color={styles.statCardWarning} />
+        <StatCard icon="✗" value={stats.error} label="Errors" color={stats.error > 0 ? styles.statCardDanger : undefined} />
       </div>
 
       {/* Dependency Graph Visualization */}
@@ -89,40 +140,11 @@ export default function ServiceHealthDashboard() {
         <h3 style={styles.sectionTitle}>Service Dependencies</h3>
         <div style={styles.dependencyGraph}>
           {services.map(service => (
-            <div key={service.name} style={styles.serviceNode}>
-              <div style={{
-                ...styles.nodeHeader,
-                background: getStatusColor(service.status)
-              }}>
-                <span style={styles.nodeName}>{service.displayName}</span>
-                {service.essential && <span style={styles.essentialBadge}>Essential</span>}
-              </div>
-              {service.dependsOn && service.dependsOn.length > 0 && (
-                <div style={styles.nodeDependencies}>
-                  <div style={styles.dependencyLabel}>Depends on:</div>
-                  {service.dependsOn.map(dep => {
-                    const depService = services.find(s => s.name === dep)
-                    return (
-                      <div key={dep} style={styles.dependencyItem}>
-                        <span style={{
-                          ...styles.dependencyStatus,
-                          background: getStatusColor(depService?.status || 'stopped')
-                        }} />
-                        <span style={styles.dependencyName}>
-                          {depService?.displayName || dep}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-              <div style={styles.nodeStatus}>
-                <span style={styles.statusText}>
-                  {service.status}
-                  {service.health && service.health !== 'none' && ` (${service.health})`}
-                </span>
-              </div>
-            </div>
+            <ServiceHealthNode
+              key={service.name}
+              service={service}
+              allServices={services}
+            />
           ))}
         </div>
       </div>

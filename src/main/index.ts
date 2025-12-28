@@ -213,6 +213,19 @@ const commonAInTandemWindowConfig = {
   show: true
 };
 
+// Common Code Server window configuration
+const commonCodeServerWindowConfig = {
+  width: 1200,
+  height: 800,
+  webPreferences: {
+    preload: join(__dirname, '../preload/index.js'),
+    partition: 'persist:codeserver',
+    contextIsolation: true,
+    allowRunningInsecureContent: false
+  },
+  show: true
+};
+
 // Function to open a new AInTandem window (multiple instances allowed)
 function openAInTandemWindow() {
   const aintandemWindow = new BrowserWindow(commonAInTandemWindowConfig);
@@ -364,6 +377,162 @@ function openAInTandemWindow() {
   registerWindowWithServiceManager(aintandemWindow, true);
 
   return aintandemWindow;
+}
+
+// Function to open a new Code Server window (multiple instances allowed)
+function openCodeServerWindow() {
+  const codeServerWindow = new BrowserWindow(commonCodeServerWindowConfig);
+  codeServerWindow.setTitle('Code Server');
+
+  // Check for login page and perform automatic login if credentials are available
+  const handleCodeServerLoginPage = async () => {
+    try {
+      // Get the current URL
+      const currentURL = codeServerWindow.webContents.getURL();
+
+      // Check if the URL contains /login or /code-server/login
+      if (currentURL.includes('/login') || currentURL.includes('/code-server/login')) {
+        // Execute script to perform automatic login using only password
+        const loginScript = `
+          (function() {
+            // Function to attempt login with retry mechanism
+            async function attemptLogin(maxRetries = 3, delay = 1000) {
+              for (let attempt = 0; attempt < maxRetries; attempt++) {
+                if (window.codeServerCredentials) {
+                  try {
+                    const creds = await window.codeServerCredentials.getCodeServerPassword();
+
+                    // Select the password field - Code Server typically has a password input field
+                    const passwordField = document.querySelector('#password, input[type="password"], .password-input, [name="password"]');
+
+                    if (passwordField) {
+                      // Use native input value setter to properly update the field for frameworks like React
+                      const setNativeValue = Object.getOwnPropertyDescriptor(
+                        window.HTMLInputElement.prototype,
+                        'value'
+                      ).set;
+
+                      // Clear the field first
+                      setNativeValue.call(passwordField, '');
+                      passwordField.dispatchEvent(new Event('input', { bubbles: true }));
+                      passwordField.dispatchEvent(new Event('change', { bubbles: true }));
+
+                      // Fill in the password using keyboard events character by character
+                      const password = creds.password;
+                      for (let i = 0; i < password.length; i++) {
+                        const char = password[i];
+
+                        // Insert the character
+                        const start = passwordField.selectionStart || i;
+                        const end = passwordField.selectionEnd || i;
+                        const currentValue = passwordField.value;
+                        const newValue = currentValue.substring(0, start) + char + currentValue.substring(end);
+
+                        // Use the native setter to update the value
+                        setNativeValue.call(passwordField, newValue);
+
+                        // Update cursor position
+                        passwordField.setSelectionRange(start + 1, start + 1);
+
+                        // Dispatch input event for each character
+                        passwordField.dispatchEvent(new InputEvent('input', {
+                          inputType: 'insertText',
+                          data: char,
+                          bubbles: true,
+                          cancelable: true
+                        }));
+
+                        // Dispatch keyboard events
+                        passwordField.dispatchEvent(new KeyboardEvent('keydown', { key: char, bubbles: true }));
+                        passwordField.dispatchEvent(new KeyboardEvent('keypress', { key: char, bubbles: true }));
+                        passwordField.dispatchEvent(new KeyboardEvent('keyup', { key: char, bubbles: true }));
+                      }
+
+                      // Final input and change events after typing is complete
+                      passwordField.dispatchEvent(new Event('input', { bubbles: true }));
+                      passwordField.dispatchEvent(new Event('change', { bubbles: true }));
+
+                      // Find and click the submit button or press Enter
+                      const submitButton = document.querySelector('input.submit');
+                      if (submitButton) {
+                        submitButton.click();
+                      } else {
+                        // If no explicit submit button, try to submit the form
+                        const form = passwordField.closest('form');
+                        if (form) {
+                          form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                        }
+                      }
+                      console.log('Auto login to Code Server !!!');
+                      return true; // Success
+                    }
+                  } catch (error) {
+                    console.error('Automatic Code Server login attempt failed:', error);
+                  }
+                }
+
+                // Wait before next attempt
+                if (attempt < maxRetries - 1) {
+                  await new Promise(resolve => setTimeout(resolve, delay));
+                }
+              }
+
+              console.error('Automatic Code Server login failed after', maxRetries, 'attempts');
+              return false; // Failed after max retries
+            }
+
+            // Start the login attempt process
+            attemptLogin();
+          })();
+        `;
+
+        await codeServerWindow.webContents.executeJavaScript(loginScript);
+      }
+    } catch (error) {
+      console.error('Error during Code Server automatic login check:', error);
+    }
+  };
+
+  // codeServerWindow.webContents.on('did-navigate-in-page', handleCodeServerLoginPage);
+  // codeServerWindow.webContents.on('did-redirect-navigation', );
+  codeServerWindow.webContents.on('did-finish-load', handleCodeServerLoginPage);
+  
+  // Handle new window creation (e.g., when clicking external links)
+  codeServerWindow.webContents.setWindowOpenHandler(({ url, frameName, features }) => {
+    // Create a new window with the same configuration as the Code Server window
+    const newWindow = new BrowserWindow({
+      ...commonCodeServerWindowConfig,
+      show: true // Override show to true for new windows from Code Server
+    });
+
+    // Apply any additional window features specified in the request
+    if (features) {
+      // Parse window features if needed to adjust window properties
+      // This is a simplified implementation - you could expand this to parse
+      // features like width, height, resizable, etc.
+    }
+
+    // Load the requested URL
+    newWindow.loadURL(url);
+
+    // Register the new window with the service manager to receive events
+    registerWindowWithServiceManager(newWindow, true);
+
+    // Return action to indicate the new window was handled
+    return { action: 'deny' }; // Prevent default window creation since we're handling it
+  });
+
+  // Load the Code Server frontend
+  const config = getConfigStoreSync().getConfig();
+  const orchestratorPort = config.services?.orchestrator?.port;
+  const codeServerUrl = `http://localhost:${orchestratorPort}/code-server/`;
+  console.log('codeServerUrl: ', codeServerUrl)
+  codeServerWindow.loadURL(codeServerUrl);
+
+  // Register the Code Server window with the service manager to receive events
+  registerWindowWithServiceManager(codeServerWindow, true);
+
+  return codeServerWindow;
 }
 
 // System tray setup
@@ -592,20 +761,24 @@ app.whenReady().then(async () => {
   }
 
   // Configure CORS to allow remote frontend to access localhost API
-  const allowedOrigins = [
-    'https://kai-frontend-dev.ambmh.app',
-    'https://console.aintandem.org',
-    'https://localhost:*', // Allow all localhost origins
-    'http://localhost:*'   // Allow all localhost origins (for development)
-  ];
+  // Import CORS utilities for secure origin validation
+  const { validateRequest, addLocalhostPort } = await import('./utils/cors');
 
-  // Set up proxy for localhost:9900 API requests
+  // Set up proxy for localhost API requests
   // This allows remote origins to make requests that are forwarded to the localhost API
+  const config = getConfigStoreSync().getConfig();
+  const orchestratorPort = config.services?.orchestrator?.port;
+
+  // Add service ports to allowed list
+  if (orchestratorPort) addLocalhostPort(orchestratorPort);
+  if (config.services?.codeServer?.port) addLocalhostPort(config.services.codeServer.port);
+
+  const isDev = process.env.NODE_ENV === 'development' || config.services.orchestrator.nodeEnv === 'development';
+
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
-    // Check if the request is coming from a remote origin and targeting localhost:9900
-    // In this case, we'll need to intercept and proxy the request
-    if (details.url.includes('://localhost:9900/api/')) {
-      // This is a direct request to localhost:9900 from a remote origin
+    // Check if the request is coming from a remote origin and targeting localhost API
+    if (details.url.includes(`://localhost:${orchestratorPort}/api/`)) {
+      // This is a direct request to localhost from a remote origin
       // We can't directly fix CORS this way, so we'll need to make the request from the main process
       // and forward the response back to the renderer
       callback({ cancel: true });
@@ -616,17 +789,47 @@ app.whenReady().then(async () => {
 
   // Handle CORS for requests made from the Electron app itself
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    // Add CORS headers for responses from localhost:9900 API
-    if (details.url.startsWith('http://localhost:9900')) {
-      callback({
-        responseHeaders: {
-          ...details.responseHeaders,
-          'Access-Control-Allow-Origin': allowedOrigins,
-          'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'X-Requested-With, Content-Type, Authorization',
-          'Access-Control-Allow-Credentials': ['true']
+    // Add CORS headers for responses from localhost API
+    if (details.url.startsWith(`http://localhost:${orchestratorPort}`) ||
+        details.url.startsWith(`http://localhost:${config.services?.codeServer?.port}`)) {
+      // Try to extract origin from referrer or request headers
+      const referrer = details.referrer;
+      let origin = referrer ? new URL(referrer).origin : '';
+
+      // If no referrer, check request headers
+      if (!origin && details.requestHeaders) {
+        const originHeader = Array.isArray(details.requestHeaders['Origin'])
+          ? details.requestHeaders['Origin'][0]
+          : details.requestHeaders['Origin'];
+        if (originHeader) {
+          origin = originHeader;
         }
-      });
+      }
+
+      // Validate request and get appropriate headers
+      const validation = validateRequest(origin || details.url, isDev);
+
+      if (!validation.allowed) {
+        // Origin not allowed, don't add CORS headers
+        callback({ responseHeaders: details.responseHeaders });
+      } else if (validation.rateLimited) {
+        // Rate limited - return 429 status
+        callback({
+          responseHeaders: {
+            ...details.responseHeaders,
+            'X-RateLimit-Exceeded': ['true'],
+            'Retry-After': ['60']
+          }
+        });
+      } else {
+        // Allowed - add CORS headers
+        callback({
+          responseHeaders: {
+            ...details.responseHeaders,
+            ...validation.headers
+          }
+        });
+      }
     } else {
       callback({ responseHeaders: details.responseHeaders });
     }
@@ -768,6 +971,13 @@ app.whenReady().then(async () => {
           accelerator: 'CmdOrCtrl+A',
           click: () => {
             openAInTandemWindow();
+          }
+        },
+        {
+          label: 'Open Code Server Window',
+          accelerator: process.platform === 'darwin' ? 'Cmd+Option+C' : 'Ctrl+Alt+C',
+          click: () => {
+            openCodeServerWindow();
           }
         },
         ...(process.platform !== 'darwin' ? [
@@ -1209,6 +1419,11 @@ ipcMain.handle('config:getPath', async () => {
   return configStore.getConfigPath()
 })
 
+ipcMain.handle('config:getDefaults', async () => {
+  const { defaultConfig } = await import('./config/config.types')
+  return defaultConfig
+})
+
 // Service Management
 ipcMain.handle('service:initialize', async () => {
   const manager = getContainerManager()
@@ -1287,6 +1502,12 @@ ipcMain.handle('open-dashboard-window', async () => {
   return { success: true };
 });
 
+// Open Code Server window (multiple instances allowed)
+ipcMain.handle('open-code-server-window', async () => {
+  openCodeServerWindow();
+  return { success: true };
+});
+
 // Get app information
 ipcMain.handle('app:getInfo', async () => {
   // Get package.json information
@@ -1346,19 +1567,6 @@ ipcMain.handle('update:install', async () => {
   autoUpdater.quitAndInstall(false, true)
 })
 
-// Define port mapping based on path patterns
-const getPortForPath = (path: string): number => {
-  if (/^\/api\//.test(path)) {
-    return 9900; // Backend API
-  } else if (/^\/flexy\//.test(path)) {
-    return 9900; // Flexy service (assuming it's part of the backend)
-  } else if (/^\/code-server\//.test(path)) {
-    return 9900; // Code server
-  }
-  // Default to backend port if no specific pattern matches
-  return 9900;
-};
-
 // IPC handler to proxy API requests to appropriate localhost services
 // This allows remote origins to make requests to the local services through the main process
 ipcMain.handle('api-proxy:request', async (_event, options: { method: string; path: string; headers?: any; body?: any }) => {
@@ -1369,8 +1577,10 @@ ipcMain.handle('api-proxy:request', async (_event, options: { method: string; pa
       const { method, path, headers = {}, body } = options;
 
       // Determine the correct port based on the path
-      const port = getPortForPath(path);
-      const url = new URL(`http://localhost:${port}${path}`);
+      const config = getConfigStoreSync().getConfig();
+      const orchestratorPort = config.services?.orchestrator?.port;
+
+      const url = new URL(`http://localhost:${orchestratorPort}${path}`);
 
       console.log('[API Proxy] Making request to:', url.toString()); // Debug log
       console.log('[API Proxy] Request headers:', headers); // Debug log

@@ -50,6 +50,11 @@ export class DockerAdapter implements IContainerRuntime {
       name: config.name,
       Image: config.image,
       Env: config.env ? Object.entries(config.env).map(([k, v]) => `${k}=${v}`) : undefined,
+      ExposedPorts: config.ports
+        ? Object.fromEntries(
+            Object.entries(config.ports).map(([port]) => [`${port}/tcp`, {}])
+          )
+        : undefined,
       HostConfig: {
         PortBindings: config.ports
           ? Object.fromEntries(

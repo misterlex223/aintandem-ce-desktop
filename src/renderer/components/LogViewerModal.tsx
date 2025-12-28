@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react'
+import React, { useEffect, useState, useRef, useCallback, memo } from 'react'
 
 interface LogViewerModalProps {
   containerId: string
@@ -6,7 +6,7 @@ interface LogViewerModalProps {
   onClose: () => void
 }
 
-export default function LogViewerModal({ containerId, containerName, onClose }: LogViewerModalProps) {
+const LogViewerModal = memo(({ containerId, containerName, onClose }: LogViewerModalProps) => {
   const [logs, setLogs] = useState<string>('')
   const [loading, setLoading] = useState(true)
   const [following, setFollowing] = useState(true)
@@ -171,7 +171,11 @@ export default function LogViewerModal({ containerId, containerName, onClose }: 
       </div>
     </div>
   )
-}
+})
+
+LogViewerModal.displayName = 'LogViewerModal'
+
+export default LogViewerModal
 
 const styles: Record<string, React.CSSProperties> = {
   overlay: {

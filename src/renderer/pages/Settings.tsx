@@ -1,20 +1,57 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useCallback, memo } from 'react'
+import type { KaiConfig, RuntimeDetectionResult } from '../types'
+import { safeParseKaiConfig } from '../utils/validation'
 
 interface SettingsProps {
   onClose: () => void
 }
 
+// Password input component with visibility toggle - extracted for reusability
+interface PasswordInputProps {
+  value: string
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
+  placeholder: string
+  showPassword: boolean
+  setShowPassword: (show: boolean) => void
+}
+
+const PasswordInput = memo(({
+  value,
+  onChange,
+  placeholder,
+  showPassword,
+  setShowPassword
+}: PasswordInputProps) => {
+  return (
+    <div style={styles.passwordContainer}>
+      <input
+        type={showPassword ? 'text' : 'password'}
+        style={styles.input}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+      />
+      <button
+        type="button"
+        style={styles.passwordToggle}
+        onClick={() => setShowPassword(!showPassword)}
+        aria-label={showPassword ? 'Hide password' : 'Show password'}
+      >
+        {showPassword ? '👁️' : '👁️‍🗨️'}
+      </button>
+    </div>
+  )
+})
+
+PasswordInput.displayName = 'PasswordInput'
+
 export default function Settings({ onClose }: SettingsProps) {
-  const [config, setConfig] = useState<any>(null)
+  const [config, setConfig] = useState<KaiConfig | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [tab, setTab] = useState<'general' | 'services' | 'advanced'>('general')
   const [validationErrors, setValidationErrors] = useState<string[]>([])
-  const [runtimeStatus, setRuntimeStatus] = useState<{
-    docker: boolean
-    containerd: boolean
-    current: 'docker' | 'containerd' | 'none'
-  } | null>(null)
+  const [runtimeStatus, setRuntimeStatus] = useState<RuntimeDetectionResult | null>(null)
   const [switching, setSwitching] = useState(false)
   const [showBackendPassword, setShowBackendPassword] = useState(false)
   const [showCodeServerPassword, setShowCodeServerPassword] = useState(false)
@@ -22,29 +59,36 @@ export default function Settings({ onClose }: SettingsProps) {
   useEffect(() => {
     loadConfig()
     loadRuntimeStatus()
-  }, [])
+  }, [loadConfig, loadRuntimeStatus])
 
-  const loadConfig = async () => {
+  const loadConfig = useCallback(async () => {
     try {
       const cfg = await window.kai.config.get()
-      setConfig(cfg)
+      // Validate with Zod for runtime type safety
+      const validatedConfig = safeParseKaiConfig(cfg)
+      if (validatedConfig) {
+        setConfig(validatedConfig)
+      } else {
+        console.error('Invalid config received:', cfg)
+        setValidationErrors(['Received invalid configuration from backend'])
+      }
     } catch (error) {
       console.error('Failed to load config:', error)
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
-  const loadRuntimeStatus = async () => {
+  const loadRuntimeStatus = useCallback(async () => {
     try {
       const status = await window.kai.runtime.detectAvailable()
       setRuntimeStatus(status)
     } catch (error) {
       console.error('Failed to load runtime status:', error)
     }
-  }
+  }, [])
 
-  const handleSwitchRuntime = async (type: 'docker' | 'containerd') => {
+  const handleSwitchRuntime = useCallback(async (type: 'docker' | 'containerd') => {
     setSwitching(true)
     try {
       await window.kai.runtime.switch(type)
@@ -55,9 +99,11 @@ export default function Settings({ onClose }: SettingsProps) {
     } finally {
       setSwitching(false)
     }
-  }
+  }, [loadRuntimeStatus])
 
-  const handleSave = async () => {
+  const handleSave = useCallback(async () => {
+    if (!config) return
+
     setSaving(true)
     setValidationErrors([])
 
@@ -79,16 +125,16 @@ export default function Settings({ onClose }: SettingsProps) {
     } finally {
       setSaving(false)
     }
-  }
+  }, [config, onClose])
 
-  const handleReset = async () => {
+  const handleReset = useCallback(async () => {
     if (confirm('Are you sure you want to reset all settings to defaults? This will close the app.')) {
       await window.kai.config.reset()
       window.location.reload()
     }
-  }
+  }, [])
 
-  const handleExport = async () => {
+  const handleExport = useCallback(async () => {
     const json = await window.kai.config.export()
     const blob = new Blob([json], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -97,7 +143,7 @@ export default function Settings({ onClose }: SettingsProps) {
     a.download = 'kai-config.json'
     a.click()
     URL.revokeObjectURL(url)
-  }
+  }, [])
 
   if (loading || !config) {
     return (
@@ -108,43 +154,6 @@ export default function Settings({ onClose }: SettingsProps) {
       </div>
     )
   }
-
-  // Password input component with visibility toggle
-  const PasswordInput = ({
-    value,
-    onChange,
-    placeholder,
-    showPassword,
-    setShowPassword,
-    configPath
-  }: {
-    value: string;
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-    placeholder: string;
-    showPassword: boolean;
-    setShowPassword: (show: boolean) => void;
-    configPath: string;
-  }) => {
-    return (
-      <div style={styles.passwordContainer}>
-        <input
-          type={showPassword ? 'text' : 'password'}
-          style={styles.input}
-          value={value}
-          onChange={onChange}
-          placeholder={placeholder}
-        />
-        <button
-          type="button"
-          style={styles.passwordToggle}
-          onClick={() => setShowPassword(!showPassword)}
-          aria-label={showPassword ? 'Hide password' : 'Show password'}
-        >
-          {showPassword ? '👁️' : '👁️‍🗨️'}
-        </button>
-      </div>
-    );
-  };
 
   return (
     <div style={styles.overlay}>
@@ -325,7 +334,6 @@ export default function Settings({ onClose }: SettingsProps) {
                   placeholder="Enter orchestrator password"
                   showPassword={showBackendPassword}
                   setShowPassword={setShowBackendPassword}
-                  configPath="services.orchestrator.password"
                 />
               </div>
 
@@ -347,7 +355,6 @@ export default function Settings({ onClose }: SettingsProps) {
                   placeholder="Enter code server password"
                   showPassword={showCodeServerPassword}
                   setShowPassword={setShowCodeServerPassword}
-                  configPath="services.codeServer.password"
                 />
               </div>
             </div>

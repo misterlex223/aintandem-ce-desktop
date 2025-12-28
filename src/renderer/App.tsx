@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useRef } from 'react'
 import SetupWizard from './pages/SetupWizard'
 import Dashboard from './pages/Dashboard'
 import UpdateNotification from './components/UpdateNotification'
@@ -9,6 +9,9 @@ function App() {
   const [runtimeType, setRuntimeType] = useState<'docker' | 'containerd' | 'none'>('none')
   const [loading, setLoading] = useState(true)
   const [showAboutDialog, setShowAboutDialog] = useState(false)
+
+  // Use ref to track timeout ID for cleanup
+  const checkListenerTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   useEffect(() => {
     // Check runtime type and setup status on mount
@@ -43,8 +46,8 @@ function App() {
         if (window.kai && window.kai['about-dialog'] && window.kai['about-dialog'].onShow) {
           unsubscribeAboutEvent = window.kai['about-dialog'].onShow(handleAboutMenu);
         } else {
-          // Keep trying until kai is ready
-          setTimeout(checkAndSetupListener, 100);
+          // Keep trying until kai is ready - PROPERLY TRACK TIMEOUT
+          checkListenerTimeoutRef.current = setTimeout(checkAndSetupListener, 100);
         }
       };
       checkAndSetupListener();
@@ -68,6 +71,12 @@ function App() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       unsubscribeAboutEvent();
+
+      // Clear the recursive timeout to prevent memory leak
+      if (checkListenerTimeoutRef.current) {
+        clearTimeout(checkListenerTimeoutRef.current);
+        checkListenerTimeoutRef.current = null;
+      }
     };
   }, []);
 

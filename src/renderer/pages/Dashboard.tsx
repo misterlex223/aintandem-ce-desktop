@@ -3,9 +3,10 @@ import Settings from './Settings'
 import ServicesTab from '../components/ServicesTab'
 import ServiceHealthDashboard from '../components/ServiceHealthDashboard'
 import RuntimeModeSelector from '../components/RuntimeModeSelector'
+import type { ContainerInfo, RuntimeDetectionResult, KaiConfig } from '../types'
 
 export default function Dashboard() {
-  const [containers, setContainers] = useState<any[]>([])
+  const [containers, setContainers] = useState<ContainerInfo[]>([])
   const [loading, setLoading] = useState(true)
   const [showSettings, setShowSettings] = useState(false)
   const [showRuntimeSelector, setShowRuntimeSelector] = useState(false)

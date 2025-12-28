@@ -2,6 +2,7 @@ import { KaiConfig, defaultConfig, ConfigValidationResult, ConfigValidationError
 import * as fs from 'fs'
 import * as path from 'path'
 import { homedir } from 'os'
+import { generateRandomPassword, validatePasswordStrength, hashPassword } from '../utils/password'
 
 // Dynamic import for ESM module
 let Store: any = null
@@ -18,9 +19,19 @@ export class ConfigStore {
       if (!Store) {
         Store = (await import('electron-store')).default
       }
+
+      // Generate secure passwords on first initialization
+      const initialConfig = { ...defaultConfig }
+      if (!initialConfig.services.orchestrator.password) {
+        initialConfig.services.orchestrator.password = generateRandomPassword(16)
+      }
+      if (!initialConfig.services.codeServer.password) {
+        initialConfig.services.codeServer.password = generateRandomPassword(16)
+      }
+
       this.store = new Store({
       name: 'kai-config',
-      defaults: defaultConfig,
+      defaults: initialConfig,
       schema: {
         setupCompleted: { type: 'boolean' },
         setupVersion: { type: 'string' },
@@ -141,11 +152,33 @@ export class ConfigStore {
     // Validate Code Server password
     if (config?.services?.codeServer?.password !== undefined) {
       const password = config.services.codeServer.password
-      if (password && password.length < 6) {
+      if (password) {
+        const validation = validatePasswordStrength(password)
+        if (!validation.valid) {
+          errors.push({
+            field: 'services.codeServer.password',
+            message: validation.errors.join(', ')
+          })
+        }
+      } else {
         errors.push({
           field: 'services.codeServer.password',
-          message: 'Code Server password must be at least 6 characters'
+          message: 'Code Server password is required'
         })
+      }
+    }
+
+    // Validate Orchestrator password
+    if (config?.services?.orchestrator?.password !== undefined) {
+      const password = config.services.orchestrator.password
+      if (password) {
+        const validation = validatePasswordStrength(password)
+        if (!validation.valid) {
+          errors.push({
+            field: 'services.orchestrator.password',
+            message: validation.errors.join(', ')
+          })
+        }
       }
     }
 

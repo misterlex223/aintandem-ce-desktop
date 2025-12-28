@@ -67,7 +67,7 @@ export function getServiceDefinitions(): Record<string, ServiceDefinition> {
         networks: [config.env.dockerNetwork],
         restart: 'unless-stopped',
         healthcheck: {
-          test: ['CMD', 'wget', '-q', '--spider', `http://localhost:9900/api/health`],
+          test: ['CMD', 'wget', '-q', '--spider', `http://localhost:${config.services.orchestrator.port}/api/health`],
           interval: 15000,
           timeout: 5000,
           retries: 3,

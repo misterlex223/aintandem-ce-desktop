@@ -9,6 +9,7 @@
 # AI Coder
 QWEN.md
 CLAUDE.md
+.claude
 
 # Dependencies
 node_modules
