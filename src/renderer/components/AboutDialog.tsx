@@ -64,11 +64,24 @@ const AboutDialog: React.FC<AboutDialogProps> = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div style={styles.overlay} onClick={handleOverlayClick}>
-      <div style={styles.dialog} onClick={(e) => e.stopPropagation()}>
+    <div
+      style={styles.overlay}
+      onClick={handleOverlayClick}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="about-title"
+        style={styles.dialog}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div style={styles.header}>
-          <h2 style={styles.title}>{appInfo.name}</h2>
-          <button style={styles.closeButton} onClick={handleClose}>
+          <h2 id="about-title" style={styles.title}>{appInfo.name}</h2>
+          <button
+            aria-label="Close"
+            style={styles.closeButton}
+            onClick={handleClose}
+          >
             ×
           </button>
         </div>

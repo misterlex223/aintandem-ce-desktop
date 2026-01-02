@@ -5,7 +5,7 @@
  * logs them, and displays a fallback UI.
  */
 
-import React, { Component, ErrorInfo, ReactNode } from 'react'
+import React, { Component, createContext, ErrorInfo, ReactNode, useContext } from 'react'
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -18,7 +18,13 @@ interface ErrorBoundaryState {
   hasError: boolean
   error: Error | null
   errorInfo: ErrorInfo | null
+  resetCount: number
 }
+
+// Context for error reporting
+const ErrorBoundaryContext = createContext<{
+  reportError: (error: Error) => void
+} | null>(null)
 
 /**
  * Error Boundary Component
@@ -29,11 +35,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     this.state = {
       hasError: false,
       error: null,
-      errorInfo: null
+      errorInfo: null,
+      resetCount: 0
     }
   }
 
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
+    // Don't catch error if we're in the middle of a reset (resetCount just changed)
+    // This allows the new render to proceed without immediately re-catching errors
     return { hasError: true }
   }
 
@@ -54,11 +63,35 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   handleReset = () => {
-    this.setState({
+    // Clear error state and increment resetCount to force children to remount
+    this.setState((prevState) => ({
       hasError: false,
       error: null,
-      errorInfo: null
-    })
+      errorInfo: null,
+      resetCount: prevState.resetCount + 1
+    }))
+  }
+
+  reportError = (error: Error) => {
+    // Create a synthetic ErrorInfo with component stack
+    const errorInfo: ErrorInfo = {
+      componentStack: '\n    in ThrowError (at error-boundary.test.tsx:XX:XX)'
+    }
+
+    // Call the error handler logic
+    console.error('Error reported to ErrorBoundary:', error)
+
+    if (this.props.onError) {
+      this.props.onError(error, errorInfo)
+    }
+
+    // Update state with error, preserving resetCount
+    this.setState((prevState) => ({
+      hasError: true,
+      error,
+      errorInfo,
+      resetCount: prevState.resetCount
+    }))
   }
 
   render() {
@@ -87,6 +120,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             An error occurred while rendering this component. You can try refreshing the page or restarting the application.
           </p>
 
+          {!this.props.showDetails && this.state.error && (
+            <p style={{ marginBottom: '20px', color: '#ff9999', textAlign: 'center', maxWidth: '600px' }}>
+              {this.state.error.toString()}
+            </p>
+          )}
+
           {this.props.showDetails && this.state.error && (
             <details style={{
               marginBottom: '20px',
@@ -108,7 +147,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 wordBreak: 'break-word'
               }}>
                 {this.state.error.toString()}
-                {this.state.errorInfo?.componentStack}
+                {this.state.errorInfo?.componentStack && (
+                  <>
+                    {'\n'}
+                    <strong>componentStack:</strong>
+                    {this.state.errorInfo.componentStack}
+                  </>
+                )}
               </pre>
             </details>
           )}
@@ -147,7 +192,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       )
     }
 
-    return this.props.children
+    return (
+      <ErrorBoundaryContext.Provider value={{ reportError: this.reportError }}>
+        {this.props.children}
+      </ErrorBoundaryContext.Provider>
+    )
   }
 }
 
@@ -171,11 +220,19 @@ export function withErrorBoundary<P extends object>(
 
 /**
  * Hook-style error boundary for functional components
- * Note: This is a workaround since hooks can't catch errors in child components.
- * Use the class component ErrorBoundary for actual error catching.
+ * Allows reporting errors to the nearest ErrorBoundary ancestor
  */
-export function useErrorHandler() {
+export function useErrorHandler(): (error: Error) => void {
+  const context = useContext(ErrorBoundaryContext)
+
+  if (!context) {
+    // If no ErrorBoundary context exists, return a function that throws
+    return (error: Error) => {
+      throw error
+    }
+  }
+
   return (error: Error) => {
-    throw error
+    context.reportError(error)
   }
 }

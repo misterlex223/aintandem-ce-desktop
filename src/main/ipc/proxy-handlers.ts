@@ -39,8 +39,14 @@ export function registerProxyHandlers(): void {
           })
         })
 
-        request.on('error', (error) => {
-          reject(error)
+        request.on('error', (error: Error) => {
+          // Provide a clearer error message for common connection issues
+          if (error.message.includes('ECONNREFUSED') || error.message.includes('ECONNRESET')) {
+            console.warn(`API proxy: Backend service not available at localhost:${orchestratorPort}. Please start the AInTandem services from the Dashboard.`)
+            reject(new Error(`Backend service not available. Please start the AInTandem services from the Dashboard.`))
+          } else {
+            reject(error)
+          }
         })
 
         if (options.body) {

@@ -14,7 +14,17 @@ const mockGetInfo = vi.fn()
 beforeEach(() => {
   vi.clearAllMocks()
 
-  // Setup window.kai mock
+  // Setup window.kai mock with default resolved promise
+  mockGetInfo.mockResolvedValue({
+    name: 'AInTandem Desktop',
+    version: '0.5.0',
+    description: 'Your local AI sandbox for safe, collaborative building',
+    author: 'AInTandem Team',
+    license: 'AGPLv3',
+    homepage: 'https://github.com/aintandem/kai-desktop',
+    repository: 'https://github.com/aintandem/kai-desktop'
+  })
+
   global.window.kai = {
     app: {
       getInfo: mockGetInfo
@@ -31,10 +41,12 @@ describe('AboutDialog', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
-    it('should render dialog when isOpen is true', () => {
+    it('should render dialog when isOpen is true', async () => {
       render(<AboutDialog isOpen={true} onClose={vi.fn()} />)
 
-      expect(screen.getByText('AInTandem Desktop')).toBeInTheDocument()
+      await waitFor(() => {
+        expect(screen.getByText('AInTandem Desktop')).toBeInTheDocument()
+      })
       expect(screen.getByRole('dialog')).toBeInTheDocument()
     })
 
@@ -262,7 +274,7 @@ describe('AboutDialog', () => {
       await waitFor(() => {
         const dialog = screen.getByRole('dialog')
         expect(dialog).toHaveStyle({
-          backgroundColor: 'white',
+          backgroundColor: 'rgb(255, 255, 255)',
           borderRadius: '8px',
           width: '450px',
           boxShadow: expect.stringContaining('0 4px 6px')

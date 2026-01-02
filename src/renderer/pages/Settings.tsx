@@ -56,11 +56,6 @@ export default function Settings({ onClose }: SettingsProps) {
   const [showBackendPassword, setShowBackendPassword] = useState(false)
   const [showCodeServerPassword, setShowCodeServerPassword] = useState(false)
 
-  useEffect(() => {
-    loadConfig()
-    loadRuntimeStatus()
-  }, [loadConfig, loadRuntimeStatus])
-
   const loadConfig = useCallback(async () => {
     try {
       const cfg = await window.kai.config.get()
@@ -69,8 +64,9 @@ export default function Settings({ onClose }: SettingsProps) {
       if (validatedConfig) {
         setConfig(validatedConfig)
       } else {
-        console.error('Invalid config received:', cfg)
-        setValidationErrors(['Received invalid configuration from backend'])
+        // Log the config for debugging
+        console.error('Invalid config received:', JSON.stringify(cfg, null, 2))
+        setValidationErrors(['Received invalid configuration from backend. Check console for details.'])
       }
     } catch (error) {
       console.error('Failed to load config:', error)
@@ -87,6 +83,11 @@ export default function Settings({ onClose }: SettingsProps) {
       console.error('Failed to load runtime status:', error)
     }
   }, [])
+
+  useEffect(() => {
+    loadConfig()
+    loadRuntimeStatus()
+  }, [loadConfig, loadRuntimeStatus])
 
   const handleSwitchRuntime = useCallback(async (type: 'docker' | 'containerd') => {
     setSwitching(true)

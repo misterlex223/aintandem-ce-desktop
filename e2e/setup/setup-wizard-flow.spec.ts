@@ -91,7 +91,7 @@ test.describe('Setup Wizard E2E Flow', () => {
     await page.waitForSelector('h1:has-text("Welcome to AInTandem Desktop")')
 
     // Verify we're back on welcome step
-    await expect(page.locator('text=What we'll set up')).toBeVisible()
+    await expect(page.locator('text=What we\'ll set up')).toBeVisible()
   })
 
   test('should validate configuration inputs', async ({ page }) => {
@@ -112,7 +112,7 @@ test.describe('Setup Wizard E2E Flow', () => {
     // Should show validation error
     await expect(page.locator('text=Port must be between').or(
       page.locator('[data-testid="validation-error"]')
-    ).toBeVisible()
+    ).toBeVisible())
 
     // Correct the port
     await orchestratorPortInput.fill('9900')

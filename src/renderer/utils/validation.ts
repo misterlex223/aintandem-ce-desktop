@@ -124,14 +124,17 @@ export const KaiConfigSchema = z.object({
       port: z.number().positive().max(65535),
       nodeEnv: z.enum(['development', 'production']),
       username: z.string().optional(),
-      password: z.string()
+      password: z.string().optional()
     }),
     codeServer: z.object({
-      password: z.string(),
+      password: z.string().optional(),
       port: z.number().positive().max(65535)
     })
   }),
-  frontendUrl: z.string().url(),
+  frontendUrl: z.string().optional().refine(
+    (val) => !val || val === '' || /^https?:\/\/.+/.test(val),
+    { message: 'frontendUrl must be a valid URL' }
+  ),
   env: z.object({
     dockerNetwork: z.string(),
     imageName: z.string(),

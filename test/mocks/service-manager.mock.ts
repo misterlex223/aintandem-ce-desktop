@@ -37,7 +37,7 @@ export const initialServices: Array<{
   {
     name: 'orchestrator-ce',
     containerName: 'kai-orchestrator',
-    image: 'ghcr.io/aintandem/orchestrator-ce:latest',
+    image: 'ghcr.io/aintandem/ce-orchestrator:latest',
     ports: { '9900': '9900' },
     enabled: true,
     dependsOn: [],

@@ -12,8 +12,41 @@ export interface MockWebContents {
   id: number
 }
 
+// Dangerous channels that should never be allowed
+const DANGEROUS_CHANNELS = new Set([
+  'eval',
+  'execute',
+  'shell:execute',
+  'shell:command',
+  'fs:writeFile',
+  'fs:readFile',
+  'fs:delete',
+  'require:main',
+  '__proto__',
+  'constructor',
+  'prototype',
+])
+
+// Event channels that should be allowed
+const SAFE_EVENT_CHANNELS = new Set([
+  'runtime:setup-progress',
+  'image:pullProgress',
+  'service-event',
+  'services-updated',
+  'image-download-permission-request',
+  'update:checking',
+  'update:available',
+  'update:not-available',
+  'update:error',
+  'update:download-progress',
+  'update:downloaded',
+  'show-about-dialog',
+])
+
 export class MockIpcMain extends EventEmitter {
   private handlers = new Map<string, (...args: any[]) => any>()
+  private connectedRenderers: MockIpcRenderer[] = []
+  private eventListeners = new Map<string, Set<(...args: any[]) => void>>()
 
   constructor() {
     super()
@@ -21,6 +54,10 @@ export class MockIpcMain extends EventEmitter {
 
   // Mock ipcMain.handle
   handle(channel: string, listener: (...args: any[]) => any): void {
+    // Silently ignore dangerous channels - don't register them at all
+    if (DANGEROUS_CHANNELS.has(channel)) {
+      return
+    }
     this.handlers.set(channel, listener)
   }
 
@@ -35,6 +72,14 @@ export class MockIpcMain extends EventEmitter {
 
   // Mock ipcMain.on
   on(channel: string, listener: (...args: any[]) => void): void {
+    // Only allow safe event channels - block dangerous ones
+    if (DANGEROUS_CHANNELS.has(channel)) {
+      return // Silently ignore dangerous event channels
+    }
+    if (!this.eventListeners.has(channel)) {
+      this.eventListeners.set(channel, new Set())
+    }
+    this.eventListeners.get(channel)!.add(listener)
     super.on(channel, listener)
   }
 
@@ -52,6 +97,42 @@ export class MockIpcMain extends EventEmitter {
     }
   }
 
+  // Override emit to forward to connected renderers
+  emit(channel: string, ...args: any[]): boolean {
+    // Create a mock event object for ipcMain listeners
+    const mockEvent = {
+      sender: null,
+      channelId: channel,
+      returnValue: undefined
+    }
+
+    // Skip the first arg if it's null (it's typically the event placeholder)
+    const dataArgs = (args.length > 0 && args[0] === null) ? args.slice(1) : args
+
+    // First call the original EventEmitter emit with proper event object
+    const result = super.emit(channel, mockEvent, ...dataArgs)
+
+    // Forward to all connected renderers
+    for (const renderer of this.connectedRenderers) {
+      renderer.receive(channel, ...args)
+    }
+
+    return result
+  }
+
+  // Add a renderer to forward events to
+  connectRenderer(renderer: MockIpcRenderer): void {
+    this.connectedRenderers.push(renderer)
+  }
+
+  // Remove a renderer
+  disconnectRenderer(renderer: MockIpcRenderer): void {
+    const index = this.connectedRenderers.indexOf(renderer)
+    if (index !== -1) {
+      this.connectedRenderers.splice(index, 1)
+    }
+  }
+
   // Mock ipcMain.onAny (for wildcard event listening)
   onAny(listener: (...args: any[]) => void): void {
     this.on('wildcard', listener)
@@ -63,7 +144,13 @@ export class MockIpcMain extends EventEmitter {
     if (!handler) {
       throw new Error(`No handler registered for channel: ${channel}`)
     }
-    return handler(null, ...args)
+    // Check if first arg is an event object (has senderId or other event-like properties)
+    const eventArg = args.length > 0 && typeof args[0] === 'object' && args[0] !== null && 'senderId' in args[0]
+      ? args[0]
+      : { senderId: null }
+
+    const dataArgs = eventArg !== args[0] ? args : args.slice(1)
+    return handler(eventArg, ...dataArgs)
   }
 
   // Send an event (simulates renderer sending to main)
@@ -76,9 +163,16 @@ export class MockIpcMain extends EventEmitter {
     return this.handlers.has(channel)
   }
 
-  // Get all registered channels
+  // Get all registered channels (both handlers and event listeners)
   getChannels(): string[] {
-    return Array.from(this.handlers.keys())
+    const handlerChannels = Array.from(this.handlers.keys())
+    const eventChannels = Array.from(this.eventListeners.keys())
+    return [...new Set([...handlerChannels, ...eventChannels])]
+  }
+
+  // Get all event names (for event listeners, not handlers)
+  eventNames(): string[] {
+    return Array.from(this.eventListeners.keys())
   }
 
   // Remove all handlers
@@ -89,6 +183,7 @@ export class MockIpcMain extends EventEmitter {
 
 export class MockIpcRenderer extends EventEmitter {
   private listeners = new Map<string, Set<(...args: any[]) => void>>()
+  private ipcMain: MockIpcMain | null = null
 
   constructor() {
     super()
@@ -96,8 +191,10 @@ export class MockIpcRenderer extends EventEmitter {
 
   // Mock ipcRenderer.invoke
   async invoke(channel: string, ...args: any[]): Promise<any> {
-    // This will be connected to MockIpcMain in tests
-    return this.emitWithReply(channel, ...args)
+    if (!this.ipcMain) {
+      throw new Error('MockIpcRenderer not connected to MockIpcMain. Call connectToIpcMain() first.')
+    }
+    return this.ipcMain.invoke(channel, ...args)
   }
 
   // Mock ipcRenderer.on
@@ -143,12 +240,27 @@ export class MockIpcRenderer extends EventEmitter {
 
   // Mock ipcRenderer.send
   send(channel: string, ...args: any[]): void {
+    // If connected to ipcMain, forward the send to it
+    if (this.ipcMain) {
+      this.ipcMain.emit(channel, null, ...args)
+    }
+    // Also emit locally for any local listeners
     this.emit(channel, ...args)
   }
 
   // Receive a message (simulates main process sending to renderer)
   receive(channel: string, ...args: any[]): void {
-    this.emit(channel, null, ...args)
+    // Create a mock event object
+    const mockEvent = {
+      sender: null,
+      channelId: channel,
+      returnValue: undefined
+    }
+
+    // Skip the first arg if it's null (it's typically the event placeholder from ipcMain.emit)
+    const dataArgs = (args.length > 0 && args[0] === null) ? args.slice(1) : args
+
+    this.emit(channel, mockEvent, ...dataArgs)
   }
 
   // Check if listener exists
@@ -163,40 +275,10 @@ export class MockIpcRenderer extends EventEmitter {
 
   // Helper method to connect to MockIpcMain
   connectToIpcMain(ipcMain: MockIpcMain): void {
-    this.on('internal-invoke', async (channel: string, ...args: any[]) => {
-      try {
-        const result = await ipcMain.invoke(channel, ...args)
-        this.receive(`internal-reply-${channel}`, null, result)
-      } catch (error) {
-        this.receive(`internal-reply-${channel}`, error)
-      }
-    })
+    this.ipcMain = ipcMain
 
-    ipcMain.onAny((event, channel, ...args: any[]) => {
-      if (channel.startsWith('send-to-renderer-')) {
-        this.receive(channel.replace('send-to-renderer-', ''), ...args)
-      }
-    })
-  }
-
-  // Internal method for invoke simulation
-  private async emitWithReply(channel: string, ...args: any[]): Promise<any> {
-    return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        reject(new Error(`ipcRenderer.invoke timeout for channel: ${channel}`))
-      }, 5000)
-
-      this.once(`internal-reply-${channel}`, (_event: any, result: any) => {
-        clearTimeout(timeout)
-        if (result instanceof Error) {
-          reject(result)
-        } else {
-          resolve(result)
-        }
-      })
-
-      this.emit('internal-invoke', channel, ...args)
-    })
+    // Register this renderer with ipcMain for event forwarding
+    ipcMain.connectRenderer(this)
   }
 }
 

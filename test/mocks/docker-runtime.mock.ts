@@ -35,7 +35,7 @@ export const mockServices: MockService[] = [
   {
     name: 'orchestrator-ce',
     containerName: 'kai-orchestrator',
-    image: 'ghcr.io/aintandem/orchestrator-ce:latest',
+    image: 'ghcr.io/aintandem/ce-orchestrator:latest',
     ports: {
       '9900': '9900',
     },

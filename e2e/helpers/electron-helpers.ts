@@ -200,7 +200,7 @@ export async function screenshotOnFailure(page: Page, testName: string): Promise
  * Mock API responses for testing
  */
 export function mockApiResponse(page: Page, endpoint: string, response: any): void {
-  page.route(`**${endpoint}**, async (route) => {
+  page.route(`**${endpoint}`, async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',

@@ -141,11 +141,12 @@ describe('IPC Security Integration Tests', () => {
     })
 
     it('should prevent constructor access', async () => {
-      // Attempt to access constructor
+      // Attempt to register constructor as a channel
       ipcMain.handle('constructor', () => ({ constructor: true }))
 
-      // Verify constructor is still safe
-      expect(ipcMain.constructor).toBe(Function)
+      // Verify constructor channel was not registered
+      const registeredChannels = ipcMain.getChannels()
+      expect(registeredChannels).not.toContain('constructor')
     })
   })
 

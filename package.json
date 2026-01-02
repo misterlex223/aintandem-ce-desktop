@@ -18,13 +18,12 @@
     "download-runtime": "node scripts/download-bundled-runtime.js",
     "lint": "eslint src --ext .ts,.tsx",
     "lint:fix": "eslint src --ext .ts,.tsx --fix",
-    "test": "vitest",
-    "test:ui": "vitest --ui",
-    "test:run": "vitest run",
+    "test": "vitest run",
+    "test:ui": "vitest run --ui",
     "test:coverage": "vitest run --coverage",
-    "test:main": "vitest --config vitest.main.config.ts",
-    "test:renderer": "vitest --config vitest.config.ts",
-    "test:integration": "vitest --config vitest.integration.config.ts",
+    "test:main": "vitest run --config vitest.main.config.ts",
+    "test:renderer": "vitest run --config vitest.config.ts",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:watch": "vitest watch",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
@@ -32,7 +31,7 @@
     "test:e2e:headed": "playwright test --headed",
     "test:vrt": "playwright test --project=chromium e2e/vrt",
     "test:vrt:update": "playwright test --project=chromium e2e/vrt --update-snapshots",
-    "test:all": "pnpm test:run && pnpm test:e2e"
+    "test:all": "pnpm test && pnpm test:e2e"
   },
   "keywords": [
     "electron",

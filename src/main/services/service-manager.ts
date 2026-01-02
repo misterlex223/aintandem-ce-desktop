@@ -333,6 +333,15 @@ export class ServiceManager {
     console.log(`Starting service: ${serviceName}`)
     await this.runtime.startContainer(containerConfig)
 
+    // Emit service started event
+    this.emitServiceEvent(serviceName, 'started', {
+      message: `Service ${serviceName} started successfully`,
+      timestamp: Date.now()
+    })
+
+    // Emit services updated event
+    this.emitServicesUpdate()
+
     // Wait for health check if applicable
     if (containerConfig.healthcheck) {
       await this.waitForHealthy(serviceName, 60000) // 60 second timeout

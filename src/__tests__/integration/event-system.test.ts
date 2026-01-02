@@ -105,7 +105,7 @@ describe('Event System Integration Tests', () => {
       ipcRenderer.on('image:pullProgress', progressCallback)
 
       const progressData = {
-        name: 'ghcr.io/aintandem/orchestrator-ce',
+        name: 'ghcr.io/aintandem/ce-orchestrator',
         progress: {
           status: 'downloading',
           progress: { current: 50, total: 100 }
@@ -129,7 +129,7 @@ describe('Event System Integration Tests', () => {
       const request = {
         id: requestId,
         serviceName: 'orchestrator',
-        imageName: 'ghcr.io/aintandem/orchestrator-ce:latest',
+        imageName: 'ghcr.io/aintandem/ce-orchestrator:latest',
         size: '500MB'
       }
 

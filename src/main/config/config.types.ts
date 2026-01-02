@@ -22,13 +22,13 @@ export interface KaiConfig {
       password?: string
     }
     codeServer: {
-      password: string
+      password?: string
       port: number
     }
   }
 
   // Cloud frontend
-  frontendUrl: string
+  frontendUrl?: string
 
   // Advanced environment variables (from docker-compose.yml)
   env: {

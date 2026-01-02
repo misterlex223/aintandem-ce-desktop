@@ -7,6 +7,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: './e2e/vrt',
+  tsconfig: './tsconfig.e2e.json',
   testMatch: [
     '**/*.spec.ts',
     '**/*.vrt.ts',

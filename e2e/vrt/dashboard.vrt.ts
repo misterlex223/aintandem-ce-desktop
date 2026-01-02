@@ -186,7 +186,7 @@ test.describe('Dashboard VRT - Screenshot Comparison', () => {
                   </td>
                   <td style="padding: 12px;">
                     <code style="background: #f4f4f4; padding: 2px 6px; border-radius: 3px;
-                                   font-size: 12px;">ghcr.io/aintandem/orchestrator-ce</code>
+                                   font-size: 12px;">ghcr.io/aintandem/ce-orchestrator</code>
                   </td>
                   <td style="padding: 12px;">
                     <span style="background: #d4edda; color: #155724; padding: 4px 8px;

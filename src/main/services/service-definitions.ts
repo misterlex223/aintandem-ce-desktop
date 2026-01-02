@@ -26,7 +26,7 @@ export function getServiceDefinitions(): Record<string, ServiceDefinition> {
       essential: true,
       containerConfig: (config: KaiConfig) => ({
         name: 'aintandem-orchestrator-ce',
-        image: 'ghcr.io/aintandem/orchestrator-ce:latest',
+        image: 'ghcr.io/aintandem/ce-orchestrator:latest',
         env: {
           NODE_ENV: config.services.orchestrator.nodeEnv,
           PORT: config.services.orchestrator.port.toString(),
@@ -81,6 +81,7 @@ export function getServiceDefinitions(): Record<string, ServiceDefinition> {
       displayName: 'Code Server',
       description: 'VS Code web IDE',
       essential: false,
+      dependsOn: ['orchestrator'],
       containerConfig: (config: KaiConfig) => ({
         name: 'aintandem-code-server',
         image: 'ghcr.io/aintandem/code-server:latest',
@@ -113,7 +114,7 @@ export function getServiceDefinitions(): Record<string, ServiceDefinition> {
         ],
         networks: [config.env.dockerNetwork],
         restart: 'unless-stopped'
-      })    
+      })
     }
   }
 }

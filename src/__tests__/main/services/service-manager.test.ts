@@ -421,7 +421,7 @@ describe('ServiceManager', () => {
 
   describe('starting services', () => {
     it('should start a service successfully', async () => {
-      mockRuntime.images.add('ghcr.io/aintandem/orchestrator-ce:latest')
+      mockRuntime.images.add('ghcr.io/aintandem/ce-orchestrator:latest')
 
       await serviceManager.startService('orchestrator')
 
@@ -432,18 +432,18 @@ describe('ServiceManager', () => {
     })
 
     it('should pull image if not exists', async () => {
-      expect(mockRuntime.images.has('ghcr.io/aintandem/orchestrator-ce:latest')).toBe(false)
+      expect(mockRuntime.images.has('ghcr.io/aintandem/ce-orchestrator:latest')).toBe(false)
 
       // Mock permission request to always allow
       vi.spyOn(serviceManager as any, 'requestImageDownloadPermission').mockResolvedValue(true)
 
       await serviceManager.startService('orchestrator')
 
-      expect(mockRuntime.images.has('ghcr.io/aintandem/orchestrator-ce:latest')).toBe(true)
+      expect(mockRuntime.images.has('ghcr.io/aintandem/ce-orchestrator:latest')).toBe(true)
     })
 
     it('should not start already running service', async () => {
-      mockRuntime.images.add('ghcr.io/aintandem/orchestrator-ce:latest')
+      mockRuntime.images.add('ghcr.io/aintandem/ce-orchestrator:latest')
       await serviceManager.startService('orchestrator')
 
       const beforeContainers = mockRuntime.containers.size
@@ -456,7 +456,7 @@ describe('ServiceManager', () => {
     it('should start services in dependency order when starting all', async () => {
       // Use a fresh service manager instance to avoid conflicts with previous tests
       const freshRuntime = new MockContainerRuntime()
-      freshRuntime.images.add('ghcr.io/aintandem/orchestrator-ce:latest')
+      freshRuntime.images.add('ghcr.io/aintandem/ce-orchestrator:latest')
       freshRuntime.images.add('ghcr.io/aintandem/code-server:latest')
 
       const freshServiceManager = new ServiceManager(freshRuntime)
@@ -482,7 +482,7 @@ describe('ServiceManager', () => {
 
   describe('stopping services', () => {
     it('should stop a running service', async () => {
-      mockRuntime.images.add('ghcr.io/aintandem/orchestrator-ce:latest')
+      mockRuntime.images.add('ghcr.io/aintandem/ce-orchestrator:latest')
       await serviceManager.startService('orchestrator')
 
       await serviceManager.stopService('orchestrator')
@@ -501,7 +501,7 @@ describe('ServiceManager', () => {
 
   describe('restarting services', () => {
     it('should restart a running service', async () => {
-      mockRuntime.images.add('ghcr.io/aintandem/orchestrator-ce:latest')
+      mockRuntime.images.add('ghcr.io/aintandem/ce-orchestrator:latest')
       await serviceManager.startService('orchestrator')
 
       const statusesBefore = await serviceManager.getServicesStatus()
@@ -519,7 +519,7 @@ describe('ServiceManager', () => {
 
   describe('stop all services', () => {
     it('should stop all running services', async () => {
-      mockRuntime.images.add('ghcr.io/aintandem/orchestrator-ce:latest')
+      mockRuntime.images.add('ghcr.io/aintandem/ce-orchestrator:latest')
       mockRuntime.images.add('ghcr.io/aintandem/code-server:latest')
 
       await serviceManager.startAll()
@@ -530,7 +530,7 @@ describe('ServiceManager', () => {
     })
 
     it('should stop in reverse dependency order', async () => {
-      mockRuntime.images.add('ghcr.io/aintandem/orchestrator-ce:latest')
+      mockRuntime.images.add('ghcr.io/aintandem/ce-orchestrator:latest')
       mockRuntime.images.add('ghcr.io/aintandem/code-server:latest')
 
       const stopOrder: string[] = []
@@ -598,7 +598,7 @@ describe('ServiceManager', () => {
     it('should check if all essential services are running', async () => {
       expect(await serviceManager.areAllEssentialServicesRunning()).toBe(false)
 
-      mockRuntime.images.add('ghcr.io/aintandem/orchestrator-ce:latest')
+      mockRuntime.images.add('ghcr.io/aintandem/ce-orchestrator:latest')
       await serviceManager.startService('orchestrator')
 
       expect(await serviceManager.areAllEssentialServicesRunning()).toBe(true)
@@ -660,7 +660,7 @@ describe('ServiceManager', () => {
   describe('error handling', () => {
     it('should handle runtime errors gracefully', async () => {
       mockRuntime.pullShouldFail = true
-      mockRuntime.images.delete('ghcr.io/aintandem/orchestrator-ce:latest')
+      mockRuntime.images.delete('ghcr.io/aintandem/ce-orchestrator:latest')
       vi.spyOn(serviceManager as any, 'requestImageDownloadPermission').mockResolvedValue(true)
 
       await expect(serviceManager.startService('orchestrator')).rejects.toThrow()
